@@ -2,6 +2,18 @@
     if (window.__zultiZenoBotRunning) return;
     window.__zultiZenoBotRunning = true;
 
+    let isBoostingWager = false;
+
+    function triggerFastClick(el) {
+        if (!el) return;
+        const opts = { bubbles: true, cancelable: true, view: window };
+        el.dispatchEvent(new PointerEvent("pointerdown", opts));
+        el.dispatchEvent(new MouseEvent("mousedown", opts));
+        el.dispatchEvent(new PointerEvent("pointerup", opts));
+        el.dispatchEvent(new MouseEvent("mouseup", opts));
+        el.click();
+    }
+
     function findButtonByText(text, root = document) {
         const target = text.trim().toLowerCase();
         const elements = root.querySelectorAll("button, a, div[role='button']");
@@ -22,7 +34,7 @@
                 for (let i = 0; i < 5 && container; i++) {
                     const playBtn = findButtonByText("Play Now", container);
                     if (playBtn) {
-                        playBtn.click();
+                        triggerFastClick(playBtn);
                         return true;
                     }
                     container = container.parentElement;
@@ -88,9 +100,37 @@
         return null;
     }
 
+    async function boostToHundredAndStart() {
+        if (isBoostingWager) return;
+        isBoostingWager = true;
+        try {
+            for (let attempt = 0; attempt < 15; attempt++) {
+                if (!window.__zultiEnabled) break;
+                const wager = getCurrentWager();
+                if (!wager || wager.value >= 100) break;
+
+                const plusBtn = findPlusButton(wager.element);
+                if (!plusBtn) break;
+
+                triggerFastClick(plusBtn);
+                await new Promise((r) => setTimeout(r, 45));
+            }
+
+            // Begitu menyentuh 100 gem, langsung tekan tombol Auto tanpa menunggu siklus berikutnya
+            await new Promise((r) => setTimeout(r, 60));
+            const finalWager = getCurrentWager();
+            const status = findPrimaryAutoOrStopButton();
+            if (finalWager && finalWager.value >= 100 && status && status.state === "OFF") {
+                triggerFastClick(status.button);
+            }
+        } finally {
+            isBoostingWager = false;
+        }
+    }
+
     function tick() {
         try {
-            if (!window.__zultiEnabled) return;
+            if (!window.__zultiEnabled || isBoostingWager) return;
 
             const isZenoPage =
                 window.location.href.toLowerCase().includes("zeno") ||
@@ -108,29 +148,21 @@
 
             if (wager.value < 100) {
                 if (status && status.state === "ON") {
-                    status.button.click();
+                    triggerFastClick(status.button);
                     return;
                 }
-
-                const plusBtn = findPlusButton(wager.element);
-                if (plusBtn) {
-                    const clicksNeeded = Math.ceil((100 - wager.value) / 10);
-                    for (let i = 0; i < clicksNeeded; i++) {
-                        plusBtn.click();
-                    }
-                }
+                boostToHundredAndStart();
                 return;
             }
 
-            if (wager.value >= 100 && status) {
-                if (status.state === "OFF") {
-                    status.button.click();
-                }
+            if (wager.value >= 100 && status && status.state === "OFF") {
+                triggerFastClick(status.button);
             }
         } catch (err) {
             console.error("[ZultiBot] Error:", err);
         }
     }
 
-    setInterval(tick, 3000);
+    // Loop utama setiap 300ms (~3.3x per detik)
+    setInterval(tick, 300);
 })();
