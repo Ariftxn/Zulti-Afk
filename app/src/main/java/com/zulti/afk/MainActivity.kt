@@ -27,7 +27,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
 
     private var isBotActive = false
-    private val targetUrl = "https://zulti.gg"
+    private val targetUrl = "https://zulti.com/"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
